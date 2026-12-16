@@ -24,12 +24,13 @@ for c in sorted(recs):
   r=recs[c]
   if r.get('_del'):continue
   r.pop('_delAt',None)
-  i=r.get('_capa')
-  if i:
-    if i in cv:
-      im=Image.open(cv[i]).convert('RGB');im.thumbnail((360,540));bio=io.BytesIO();im.save(bio,'JPEG',quality=72,optimize=True)
-      r['_capa']='data:image/jpeg;base64,'+base64.b64encode(bio.getvalue()).decode()
-    else: r['_capa']='';miss.append(i)
+  for fld in ('_capa','_contra'):
+    i=r.get(fld)
+    if i:
+      if i in cv:
+        im=Image.open(cv[i]).convert('RGB');im.thumbnail((360,540));bio=io.BytesIO();im.save(bio,'JPEG',quality=72,optimize=True)
+        r[fld]='data:image/jpeg;base64,'+base64.b64encode(bio.getvalue()).decode()
+      else: r[fld]='';miss.append(i)
   outl.append(r)
 js=json.dumps(outl,ensure_ascii=False).replace('<','\\u003c')
 s=s[:m.start(2)]+js+s[m.end(2):]
