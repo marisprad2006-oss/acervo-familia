@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>Acervo da família</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Acervo">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#f7f6f3" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1c1c1c" media="(prefers-color-scheme: dark)">
+<style>
+:root{--bg:#f7f6f3;--card:#fff;--ink:#1c1c1a;--mut:#66645e;--line:#e8e6e0;--acc:#2f5d50;--accw:#fff;--err:#b3261e;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#1c1c1c;--card:#272727;--ink:#f2f2f2;--mut:#a8a8a8;--line:#383838;--acc:#7fb5a3;--accw:#10201b;--err:#f2a19b;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;min-height:100dvh;display:grid;place-items:center;background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,"Segoe UI",sans-serif;padding:24px 16px calc(24px + env(safe-area-inset-bottom,0px))}
+.box{width:min(380px,100%);background:var(--card);border-radius:24px;padding:28px 22px 24px;box-shadow:0 1px 2px rgba(0,0,0,.06),0 10px 30px rgba(0,0,0,.08)}
+.ic{width:64px;height:64px;border-radius:16px;display:block;margin:0 0 16px}
+h1{font-size:1.5rem;letter-spacing:-.02em;margin:0 0 4px;line-height:1.2}
+p{margin:0 0 18px;color:var(--mut)}
+label{display:block;font-weight:600;font-size:.9rem;margin-bottom:6px}
+input[type=password]{width:100%;font:inherit;font-size:17px;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);min-height:48px}
+input[type=password]:focus{outline:3px solid color-mix(in srgb,var(--acc) 35%,transparent);border-color:var(--acc)}
+.ck{display:flex;align-items:center;gap:10px;font-weight:400;margin:14px 0 18px;color:var(--ink);min-height:44px}
+.ck input{width:22px;height:22px;accent-color:var(--acc)}
+button{width:100%;min-height:50px;border:0;border-radius:14px;background:var(--acc);color:var(--accw);font:inherit;font-weight:700;cursor:pointer}
+button:disabled{opacity:.6}
+.msg{min-height:1.5em;margin:12px 0 0;font-size:.95rem;color:var(--err)}
+.msg.ok{color:var(--mut)}
+.wait{display:none;text-align:center;color:var(--mut)}
+body.auto .box{display:none}body.auto .wait{display:block}
+</style>
+</head>
+<body>
+<p class="wait" id="wait">Abrindo o acervo…</p>
+<form class="box" id="f" autocomplete="on">
+<img class="ic" src="icon-192.png" alt="">
+<h1>Acervo da família</h1>
+<p>Digite a senha que a família combinou para abrir o acervo.</p>
+<input type="text" name="username" value="acervo" autocomplete="username" hidden>
+<label for="pw">Senha</label>
+<input type="password" id="pw" autocomplete="current-password" required>
+<label class="ck"><input type="checkbox" id="rm" checked> Lembrar neste aparelho</label>
+<button type="submit" id="go">Abrir</button>
+<p class="msg" id="msg" role="alert" aria-live="assertive"></p>
+</form>
+<script>
+const V='__VER__',SALT_TAG='v1';
+const b64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+const toB64=a=>btoa(String.fromCharCode(...new Uint8Array(a)));
+let DAT=null;
+async function dat(){if(DAT)return DAT;const r=await fetch('acervo.dat?v='+V,{cache:'no-cache'});if(!r.ok)throw new Error('net');DAT=await r.json();return DAT}
+async function derive(pw,d){const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw.trim()),'PBKDF2',false,['deriveBits']);return crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:b64(d.s),iterations:d.it},k,256)}
+async function open_(raw,d){const key=await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['decrypt']);const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:b64(d.iv)},key,b64(d.ct));return new TextDecoder().decode(pt)}
+function show(html){document.open();document.write(html);document.close()}
+(async()=>{let k=null;try{k=localStorage.getItem('acv_k')}catch(e){}
+ if(k){document.body.classList.add('auto');try{const d=await dat();const html=await open_(b64(k),d);show(html);return}catch(e){try{if(String(e&&e.message)!=='net')localStorage.removeItem('acv_k')}catch(_){}document.body.classList.remove('auto');if(String(e&&e.message)==='net')document.getElementById('msg').textContent='Sem conexão. Verifique a internet e tente de novo.'}}
+ document.getElementById('pw').focus()})();
+document.getElementById('f').onsubmit=async e=>{e.preventDefault();const msg=document.getElementById('msg'),go=document.getElementById('go');const pw=document.getElementById('pw').value;if(!pw.trim())return;
+ go.disabled=true;msg.className='msg ok';msg.textContent='Abrindo…';
+ try{const d=await dat();const raw=await derive(pw,d);let html;try{html=await open_(raw,d)}catch(x){throw new Error('pw')}
+  if(document.getElementById('rm').checked){try{localStorage.setItem('acv_k',toB64(raw))}catch(_){}}
+  show(html)}
+ catch(x){msg.className='msg';msg.textContent=x.message==='pw'?'Senha incorreta. Confira e tente de novo.':'Não foi possível abrir agora. Verifique a internet e tente de novo.';go.disabled=false;document.getElementById('pw').select()}};
+</script>
+</body>
+</html>
