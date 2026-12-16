@@ -24,8 +24,9 @@ body{margin:0;min-height:100vh;min-height:100dvh;display:grid;place-items:center
 h1{font-size:1.5rem;letter-spacing:-.02em;margin:0 0 4px;line-height:1.2}
 p{margin:0 0 18px;color:var(--mut)}
 label{display:block;font-weight:600;font-size:.9rem;margin-bottom:6px}
-input[type=password]{width:100%;font:inherit;font-size:17px;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);min-height:48px}
-input[type=password]:focus{outline:3px solid color-mix(in srgb,var(--acc) 35%,transparent);border-color:var(--acc)}
+#pw{width:100%;font:inherit;font-size:17px;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);min-height:48px}
+#pw:focus{outline:3px solid color-mix(in srgb,var(--acc) 35%,transparent);border-color:var(--acc)}
+.pwrap{position:relative}.pwrap input{padding-right:56px}.eye{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:48px;height:44px;min-height:0;border-radius:10px;background:transparent;color:var(--mut);display:grid;place-items:center}.eye svg{width:24px;height:24px}.eye[aria-pressed=true] .sl{display:none}.eye:focus-visible{outline:3px solid color-mix(in srgb,var(--acc) 35%,transparent)}.hint{font-size:.88rem;margin:10px 0 18px}
 .ck{display:flex;align-items:center;gap:10px;font-weight:400;margin:14px 0 18px;color:var(--ink);min-height:44px}
 .ck input{width:22px;height:22px;accent-color:var(--acc)}
 button{width:100%;min-height:50px;border:0;border-radius:14px;background:var(--acc);color:var(--accw);font:inherit;font-weight:700;cursor:pointer}
@@ -44,13 +45,13 @@ body.auto .box{display:none}body.auto .wait{display:block}
 <p>Digite a senha que a família combinou para abrir o acervo.</p>
 <input type="text" name="username" value="acervo" autocomplete="username" hidden>
 <label for="pw">Senha</label>
-<input type="password" id="pw" autocomplete="current-password" required>
-<label class="ck"><input type="checkbox" id="rm" checked> Lembrar neste aparelho</label>
+<div class="pwrap"><input type="password" id="pw" autocomplete="current-password" autocapitalize="off" autocorrect="off" spellcheck="false" required><button type="button" class="eye" id="eye" aria-label="Mostrar senha" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path class="sl" d="M4 4l16 16"/></svg></button></div>
+<p class="hint">Você só precisa digitar a senha uma vez neste aparelho.</p>
 <button type="submit" id="go">Abrir</button>
 <p class="msg" id="msg" role="alert" aria-live="assertive"></p>
 </form>
 <script>
-const V='f50e129d86',SALT_TAG='v1';
+const V='5688caaade',SALT_TAG='v1';
 const b64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 const toB64=a=>btoa(String.fromCharCode(...new Uint8Array(a)));
 let DAT=null;
@@ -58,13 +59,17 @@ async function dat(){if(DAT)return DAT;const r=await fetch('acervo.dat?v='+V,{ca
 async function derive(pw,d){const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw.trim()),'PBKDF2',false,['deriveBits']);return crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:b64(d.s),iterations:d.it},k,256)}
 async function open_(raw,d){const key=await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['decrypt']);const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:b64(d.iv)},key,b64(d.ct));return new TextDecoder().decode(pt)}
 function show(html){document.open();document.write(html);document.close()}
-(async()=>{let k=null;try{k=localStorage.getItem('acv_k')}catch(e){}
- if(k){document.body.classList.add('auto');try{const d=await dat();const html=await open_(b64(k),d);show(html);return}catch(e){try{if(String(e&&e.message)!=='net')localStorage.removeItem('acv_k')}catch(_){}document.body.classList.remove('auto');if(String(e&&e.message)==='net')document.getElementById('msg').textContent='Sem conexão. Verifique a internet e tente de novo.'}}
+function getK(){let k=null;try{k=localStorage.getItem('acv_k')}catch(e){}if(!k){const m=document.cookie.match(/(?:^|; )acv_k=([^;]+)/);if(m)k=decodeURIComponent(m[1])}return k}
+function setK(v){try{localStorage.setItem('acv_k',v)}catch(e){}try{document.cookie='acv_k='+encodeURIComponent(v)+';max-age=34560000;path=/;SameSite=Strict;Secure'}catch(e){}}
+function delK(){try{localStorage.removeItem('acv_k')}catch(e){}document.cookie='acv_k=;max-age=0;path=/'}
+(async()=>{let k=getK();
+ if(k){document.body.classList.add('auto');try{const d=await dat();const html=await open_(b64(k),d);show(html);return}catch(e){if(String(e&&e.message)!=='net')delK();document.body.classList.remove('auto');if(String(e&&e.message)==='net')document.getElementById('msg').textContent='Sem conexão. Verifique a internet e tente de novo.'}}
  document.getElementById('pw').focus()})();
+document.getElementById('eye').onclick=()=>{const i=document.getElementById('pw'),b=document.getElementById('eye'),show=i.type==='password';i.type=show?'text':'password';b.setAttribute('aria-pressed',show);b.setAttribute('aria-label',show?'Esconder senha':'Mostrar senha');i.focus()};
 document.getElementById('f').onsubmit=async e=>{e.preventDefault();const msg=document.getElementById('msg'),go=document.getElementById('go');const pw=document.getElementById('pw').value;if(!pw.trim())return;
  go.disabled=true;msg.className='msg ok';msg.textContent='Abrindo…';
  try{const d=await dat();const raw=await derive(pw,d);let html;try{html=await open_(raw,d)}catch(x){throw new Error('pw')}
-  if(document.getElementById('rm').checked){try{localStorage.setItem('acv_k',toB64(raw))}catch(_){}}
+  setK(toB64(raw));
   show(html)}
  catch(x){msg.className='msg';msg.textContent=x.message==='pw'?'Senha incorreta. Confira e tente de novo.':'Não foi possível abrir agora. Verifique a internet e tente de novo.';go.disabled=false;document.getElementById('pw').select()}};
 </script>

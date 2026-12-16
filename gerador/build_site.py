@@ -47,7 +47,7 @@ R('<div class="set"><p>Ajuda</p>',f'<div class="set"><p>Site da família</p><p c
 shim='''<script>window.claude={use:async n=>n==='downloads'?{save:async({filename,data})=>{const b=data instanceof Blob?data:new Blob([data],{type:/\\.csv$/i.test(filename)?'text/csv;charset=utf-8':'text/html;charset=utf-8'});const u=URL.createObjectURL(b);const a=document.createElement('a');a.href=u;a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000)}}:null};</script>'''
 R('<script type="application/json" id="data">',shim+'<script type="application/json" id="data">',1)
 R('\n</style>\n</head>','\n#new,#smic,.delb,.pendb .btn,#scta{display:none!important}\n</style>\n</head>',1)
-_i=s.rindex('</body>');s=s[:_i]+'<script>document.getElementById("forget").onclick=()=>{try{localStorage.removeItem("acv_k")}catch(e){}location.replace(location.pathname)}</script>'+s[_i:]
+_i=s.rindex('</body>');s=s[:_i]+'<script>document.getElementById("forget").onclick=()=>{try{localStorage.removeItem("acv_k")}catch(e){}document.cookie="acv_k=;max-age=0;path=/";location.replace(location.pathname)}</script>'+s[_i:]
 s=s.replace('<head>','<head><meta name="robots" content="noindex,nofollow">',1)
 # encrypt
 salt=hashlib.sha256(b'acervo-familia-avancini-v1').digest()[:16];iv=os.urandom(12)
