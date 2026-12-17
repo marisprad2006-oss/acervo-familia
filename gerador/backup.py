@@ -20,11 +20,15 @@ cv={os.path.splitext(x)[0]:x for x in os.listdir(cvdir)}
 for c in sorted(recs):
   r=recs[c];row=[r.get(k,'') for k in COLS]
   files=[]
+  NM={'_capa':'capa','_contra':'contracapa','_lomb':'lombada'}
   for fld in ('_capa','_contra'):
     i=r.get(fld)
     if i and i in cv:
-      name=f'fotos/{c}-{"capa" if fld=="_capa" else "contracapa"}{os.path.splitext(cv[i])[1]}';z.write(os.path.join(cvdir,cv[i]),name);files.append(name)
+      name=f'fotos/{c}-{NM[fld]}{os.path.splitext(cv[i])[1]}';z.write(os.path.join(cvdir,cv[i]),name);files.append(name)
     else: files.append('')
+  ext=[('lombada',r.get('_lomb'))]+[(f.get('role') or 'outra',f.get('id')) for f in (r.get('_fotos') or []) if isinstance(f,dict)]
+  for n,(role,i) in enumerate(ext):
+    if i and i in cv:z.write(os.path.join(cvdir,cv[i]),f'fotos/{c}-{role}-{n}{os.path.splitext(cv[i])[1]}')
   internal={k:v for k,v in r.items() if k.startswith('_')}
   w.writerow(row+files+['sim' if r.get('_del') else '',json.dumps(internal,ensure_ascii=False)])
 z.writestr('acervo.csv','\ufeff'+sio.getvalue())

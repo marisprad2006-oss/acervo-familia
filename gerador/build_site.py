@@ -4,7 +4,7 @@ uso: build_site.py APP_HTML DB_DIR COVERS_DIR OUT_DIR SENHA
  - DB_DIR: pasta com <codigo>.json (documentos da coleção livros)
  - COVERS_DIR: pasta com <asset_id>.<ext> (capas)"""
 import sys,os,re,json,glob,base64,io,datetime,hashlib
-from PIL import Image
+from PIL import Image,ImageOps
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
 from cryptography.hazmat.primitives import hashes
@@ -23,12 +23,21 @@ outl=[];miss=[]
 for c in sorted(recs):
   r=recs[c]
   if r.get('_del'):continue
-  r.pop('_delAt',None)
-  for fld in ('_capa','_contra'):
+  r.pop('_delAt',None);r.pop('_capaBusca',None)
+  fo=[]
+  for f in (r.get('_fotos') or []):
+    i=isinstance(f,dict) and f.get('id')
+    if i and i in cv:
+      im=ImageOps.exif_transpose(Image.open(cv[i])).convert('RGB');im.thumbnail((1000,1000));bio=io.BytesIO();im.save(bio,'JPEG',quality=70,optimize=True)
+      fo.append({'id':'data:image/jpeg;base64,'+base64.b64encode(bio.getvalue()).decode(),'role':f.get('role','outra')})
+    elif i: miss.append(i)
+  if fo: r['_fotos']=fo
+  else: r.pop('_fotos',None)
+  for fld in ('_capa','_contra','_lomb'):
     i=r.get(fld)
     if i:
       if i in cv:
-        im=Image.open(cv[i]).convert('RGB');im.thumbnail((360,540));bio=io.BytesIO();im.save(bio,'JPEG',quality=72,optimize=True)
+        im=ImageOps.exif_transpose(Image.open(cv[i])).convert('RGB');im.thumbnail((360,540));bio=io.BytesIO();im.save(bio,'JPEG',quality=72,optimize=True)
         r[fld]='data:image/jpeg;base64,'+base64.b64encode(bio.getvalue()).decode()
       else: r[fld]='';miss.append(i)
   outl.append(r)
